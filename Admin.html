@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticker Admin</title>
+<style>
+  body { font-family: sans-serif; padding:16px; max-width:480px; margin:auto; }
+  input, select, button { width:100%; font-size:18px; padding:12px; margin:6px 0; box-sizing:border-box; }
+  button { background:#0b7a3a; color:#fff; border:0; border-radius:8px; }
+  button.red { background:#b3261e; }
+  #panel { display:none; }
+</style>
+</head>
+<body>
+<div id="login">
+  <h2>Anmelden</h2>
+  <input id="email" type="email" placeholder="E-Mail">
+  <input id="pw" type="password" placeholder="Passwort">
+  <button onclick="login()">Login</button>
+</div>
+
+<div id="panel">
+  <h2 id="score">0 : 0</h2>
+  <input id="homeName" placeholder="Name Heimteam">
+  <input id="awayName" placeholder="Name Gastteam">
+  <button onclick="saveNames()">Teamnamen speichern</button>
+
+  <h3>Tor eintragen</h3>
+  <input id="player" placeholder="Torschütze">
+  <input id="minute" type="number" placeholder="Minute">
+  <button onclick="goal('home')">Tor Heim</button>
+  <button onclick="goal('away')">Tor Gast</button>
+  <button class="red" onclick="undo()">Letztes Tor zurücknehmen</button>
+
+  <h3>Status</h3>
+  <select id="status" onchange="setStatus()">
+    <option>Vor dem Spiel</option>
+    <option>1. Halbzeit</option>
+    <option>Halbzeit</option>
+    <option>2. Halbzeit</option>
+    <option>Abpfiff</option>
+  </select>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "AIzaSyCnHTYyO0-x1V70r3vWAQPIWdzt8UCphiM",
+  authDomain: "fussball-ticker-vfl.firebaseapp.com",
+  databaseURL: "https://fussball-ticker-vfl-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "fussball-ticker-vfl"
+  });
+  const db = firebase.database().ref("match");
+  let match = {};
+
+  firebase.auth().onAuthStateChanged(user => {
+    document.getElementById("login").style.display = user ? "none" : "block";
+    document.getElementById("panel").style.display = user ? "block" : "none";
+  });
+  function login() {
+    firebase.auth().signInWithEmailAndPassword(
+      document.getElementById("email").value,
+      document.getElementById("pw").value
+    ).catch(e => alert(e.message));
+  }
+  db.on("value", snap => {
+    match = snap.val() || {};
+    document.getElementById("score").textContent =
+      (match.homeScore || 0) + " : " + (match.awayScore || 0);
+  });
+  function saveNames() {
+    db.update({
+      home: document.getElementById("homeName").value,
+      away: document.getElementById("awayName").value
+    });
+  }
+  function goal(team) {
+    const player = document.getElementById("player").value || "unbekannt";
+    const minute = document.getElementById("minute").value || "?";
+    const key = team + "Score";
+    db.child("events").push({
+      team, player, minute,
+      teamName: team === "home" ? (match.home || "Heim") : (match.away || "Gast")
+    });
+    db.child(key).set((match[key] || 0) + 1);
+    document.getElementById("player").value = "";
+  }
+  function undo() {
+    const ev = match.events ? Object.entries(match.events) : [];
+    if (!ev.length) return;
+    const [id, last] = ev[ev.length - 1];
+    db.child("events/" + id).remove();
+    const key = last.team + "Score";
+    db.child(key).set(Math.max(0, (match[key] || 0) - 1));
+  }
+  function setStatus() {
+    db.update({ status: document.getElementById("status").value });
+  }
+</script>
+</body>
+</html>
