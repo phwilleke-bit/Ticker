@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live-Ticker</title>
+<style>
+  body { font-family: sans-serif; background:#0b3d1e; color:#fff; text-align:center; margin:0; padding:16px; }
+  .score { font-size:64px; font-weight:bold; margin:16px 0; }
+  .teams { font-size:22px; }
+  .status { opacity:.8; }
+  ul { list-style:none; padding:0; max-width:420px; margin:20px auto; text-align:left; }
+  li { background:rgba(255,255,255,.1); padding:10px; margin:6px 0; border-radius:8px; }
+</style>
+</head>
+<body>
+  <div class="teams"><span id="home">Heim</span> : <span id="away">Gast</span></div>
+  <div class="score"><span id="hs">0</span> : <span id="as">0</span></div>
+  <div class="status" id="status"></div>
+  <ul id="events"></ul>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "AIzaSyCnHTYyO0-x1V70r3vWAQPIWdzt8UCphiM",
+  authDomain: "fussball-ticker-vfl.firebaseapp.com",
+  databaseURL: "https://fussball-ticker-vfl-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "fussball-ticker-vfl",
+  });
+  firebase.database().ref("match").on("value", snap => {
+    const m = snap.val() || {};
+    document.getElementById("home").textContent = m.home || "Heim";
+    document.getElementById("away").textContent = m.away || "Gast";
+    document.getElementById("hs").textContent = m.homeScore || 0;
+    document.getElementById("as").textContent = m.awayScore || 0;
+    document.getElementById("status").textContent = m.status || "";
+    const list = document.getElementById("events");
+    list.innerHTML = "";
+    const ev = m.events ? Object.values(m.events).reverse() : [];
+    ev.forEach(e => {
+      const li = document.createElement("li");
+      li.textContent = e.minute + ". Min: Tor " + e.teamName + " durch " + e.player;
+      list.appendChild(li);
+    });
+  });
+</script>
+</body>
+</html>
